@@ -9,10 +9,12 @@ let cachedSegments: SegmentWithCoords[] | null = null;
 let cacheTime = 0;
 const CACHE_TTL = 1000 * 60 * 60 * 6; // 6 hours
 
-export async function GET() {
+export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const bust = searchParams.get("bust") === "1";
   const now = Date.now();
 
-  if (cachedSegments && now - cacheTime < CACHE_TTL) {
+  if (cachedSegments && now - cacheTime < CACHE_TTL && !bust) {
     return NextResponse.json({ segments: cachedSegments });
   }
 
@@ -48,10 +50,17 @@ export async function GET() {
           ? [seg.start_latlng as [number, number], seg.end_latlng as [number, number]]
           : [];
 
+        // Derive elevation gain from high/low since total_elevation_gain
+        // is always 0 in embedded segment efforts (requires a full segment fetch).
+        // elevation_high and elevation_low are in meters.
+        const elevGain = (seg.elevation_high != null && seg.elevation_low != null)
+          ? Math.max(seg.elevation_high - seg.elevation_low, 0)
+          : (seg.total_elevation_gain ?? 0);
+
         segmentMap.set(seg.id, {
           ...seg,
           coords,
-          total_elevation_gain: seg.total_elevation_gain ?? 0,
+          total_elevation_gain: elevGain,
           athlete_segment_stats: effort.athlete_segment_stats ?? null,
         });
       }

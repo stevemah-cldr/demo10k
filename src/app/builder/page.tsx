@@ -26,7 +26,7 @@ export default function BuilderPage() {
   useEffect(() => {
     async function loadSegments() {
       try {
-        const res = await fetch("/api/segments");
+        const res = await fetch("/api/segments?bust=1");
         const data = await res.json();
         if (!res.ok) throw new Error(data.error ?? res.statusText);
         const segs: SegmentWithCoords[] = data.segments ?? [];
